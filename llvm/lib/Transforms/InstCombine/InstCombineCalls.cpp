@@ -4214,9 +4214,10 @@ Instruction *InstCombinerImpl::visitCallInst(CallInst &CI) {
     // call void @llvm.assume(i1 true) [ "nonnull"(i32* %PTR) ]
     if (match(
             IIOperand,
-            m_CombineOr(m_SpecificICmp(ICmpInst::ICMP_NE, m_Value(A), m_Zero()),
+            m_CombineOr(m_SpecificICmp(ICmpInst::ICMP_NE, m_Value(A),
+                                       m_Isa<ConstantPointerNull>()),
                         m_Not(m_SpecificICmp(ICmpInst::ICMP_EQ, m_Value(A),
-                                             m_Zero())))) &&
+                                             m_Isa<ConstantPointerNull>())))) &&
         A->getType()->isPointerTy()) {
       Builder.CreateNonnullAssumption(A);
       return eraseInstFromFunction(*II);
