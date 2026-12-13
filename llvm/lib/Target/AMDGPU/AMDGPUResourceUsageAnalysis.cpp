@@ -246,14 +246,32 @@ AMDGPUResourceUsageAnalysisImpl::analyzeResourceUsage(
         const Function *Callee =
             CalleeOp ? getCalleeFunction(*CalleeOp) : nullptr;
 
+        // The functions that the call can call. Those of an indirect call can
+        // be known from its call site info. In object linking mode, the
+        // linker resolves indirect calls.
+        SmallVector<const Function *, 4> Callees;
+        if (Callee) {
+          Callees.push_back(Callee);
+        } else if (!AMDGPUTargetMachine::EnableObjectLinking) {
+          auto CSInfo = MF.getCallSitesInfo().find(&MI);
+          if (CSInfo != MF.getCallSitesInfo().end())
+            Callees.append(CSInfo->second.Callees.begin(),
+                           CSInfo->second.Callees.end());
+        }
+
         auto isSameFunction = [](const MachineFunction &MF, const Function *F) {
           return F == &MF.getFunction();
         };
 
-        if (Callee && !isSameFunction(MF, Callee))
-          Info.Callees.push_back(Callee);
+        for (const Function *F : Callees) {
+          if (!isSameFunction(MF, F))
+            Info.Callees.push_back(F);
+        }
 
-        bool IsIndirect = !Callee || Callee->isDeclaration();
+        bool IsIndirect =
+            Callees.empty() || any_of(Callees, [](const Function *F) {
+              return F->isDeclaration();
+            });
         Info.HasIndirectCall |= IsIndirect;
 
         bool IsChainCall = MI.getOpcode() == AMDGPU::SI_TCRETURN_CHAIN;
@@ -268,7 +286,9 @@ AMDGPUResourceUsageAnalysisImpl::analyzeResourceUsage(
           continue;
 
         // FIXME: Call site could have norecurse on it
-        if (!Callee || !Callee->doesNotRecurse()) {
+        if (Callees.empty() || any_of(Callees, [](const Function *F) {
+              return !F->doesNotRecurse();
+            })) {
           Info.HasRecursion = true;
 
           // TODO: If we happen to know there is no stack usage in the
