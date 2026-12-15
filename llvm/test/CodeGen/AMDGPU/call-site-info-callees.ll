@@ -19,7 +19,7 @@ define amdgpu_gfx void @gfx_callee() {
 ; CHECK-LABEL: name: call{{$}}
 ; CHECK: callSites:
 ; CHECK-NEXT: - { bb: '%bb.{{[0-9]+}}', offset: {{[0-9]+}}, fwdArgRegs: [], callees:
-; CHECK-NEXT: [ callee_a, callee_b ] }
+; CHECK-NEXT: [ '@callee_a', '@callee_b' ] }
 ; CHECK: SI_CALL
 define void @call(ptr %fp) {
   call void %fp(), !callees !0
@@ -29,7 +29,7 @@ define void @call(ptr %fp) {
 ; CHECK-LABEL: name: tail_call
 ; CHECK: callSites:
 ; CHECK-NEXT: - { bb: '%bb.{{[0-9]+}}', offset: {{[0-9]+}}, fwdArgRegs: [], callees:
-; CHECK-NEXT: [ gfx_callee ] }
+; CHECK-NEXT: [ '@gfx_callee' ] }
 ; SDAG: SI_TCRETURN_GFX
 ; GISEL: SI_CALL
 define amdgpu_gfx void @tail_call(ptr inreg %fp) {
