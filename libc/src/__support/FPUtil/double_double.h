@@ -1,19 +1,23 @@
-//===-- Utilities for double-double data type. ------------------*- C++ -*-===//
+//===----------------------------------------------------------------------===//
 //
 // Part of the LLVM Project, under the Apache License v2.0 with LLVM Exceptions.
 // See https://llvm.org/LICENSE.txt for license information.
 // SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 //
 //===----------------------------------------------------------------------===//
+///
+/// \file
+/// Utilities for double-double and float-float arithmetic.
+///
+//===----------------------------------------------------------------------===//
 
 #ifndef LLVM_LIBC_SRC___SUPPORT_FPUTIL_DOUBLE_DOUBLE_H
 #define LLVM_LIBC_SRC___SUPPORT_FPUTIL_DOUBLE_DOUBLE_H
 
-#include "multiply_add.h"
+#include "src/__support/FPUtil/multiply_add.h"
 #include "src/__support/common.h"
 #include "src/__support/macros/config.h"
 #include "src/__support/macros/optimization.h" // LIBC_DO_NOT_OPTIMIZE
-#include "src/__support/macros/properties/cpu_features.h" // LIBC_TARGET_CPU_HAS_FMA
 #include "src/__support/number_pair.h"
 
 namespace LIBC_NAMESPACE_DECL {
@@ -175,26 +179,6 @@ LIBC_INLINE constexpr NumberPair<T> exact_mult(const NumberPair<T> &as, T a,
   return r;
 }
 
-// The templated exact multiplication needs template version of
-// LIBC_TARGET_CPU_HAS_FMA_* macro to correctly select the implementation.
-// These can be moved to "src/__support/macros/properties/cpu_features.h" if
-// other part of libc needed.
-template <typename T> struct TargetHasFmaInstruction {
-  static constexpr bool VALUE = false;
-};
-
-#ifdef LIBC_TARGET_CPU_HAS_FMA_FLOAT
-template <> struct TargetHasFmaInstruction<float> {
-  static constexpr bool VALUE = true;
-};
-#endif // LIBC_TARGET_CPU_HAS_FMA_FLOAT
-
-#ifdef LIBC_TARGET_CPU_HAS_FMA_DOUBLE
-template <> struct TargetHasFmaInstruction<double> {
-  static constexpr bool VALUE = true;
-};
-#endif // LIBC_TARGET_CPU_HAS_FMA_DOUBLE
-
 // Note: When FMA instruction is not available, the `exact_mult` function is
 // only correct for round-to-nearest mode.  See:
 //   Zimmermann, P., "Note on the Veltkamp/Dekker Algorithms with Directed
@@ -206,7 +190,7 @@ template <typename T = double, size_t SPLIT_B = DefaultSplit<T>::VALUE>
 LIBC_INLINE constexpr NumberPair<T> exact_mult(T a, T b) {
   NumberPair<T> r;
 
-  if constexpr (TargetHasFmaInstruction<T>::VALUE) {
+  if constexpr (HAS_FMA<T>) {
     r.hi = a * b;
     // Prevent `-r.hi` inside `multiply_sub` from being rewritten into
     // `a * (-b)` when `a * b` is duplicated (e.g. by SLP vectorization), which
@@ -289,15 +273,16 @@ LIBC_INLINE constexpr NumberPair<T> div(const NumberPair<T> &a,
   r.hi = a.hi * q;
   LIBC_DO_NOT_OPTIMIZE_ROUNDING(r.hi);
 
-#ifdef LIBC_TARGET_CPU_HAS_FMA
-  T e_hi = fputil::sub_multiply(a.hi, b.hi, r.hi);
-  T e_lo = fputil::sub_multiply(a.lo, b.lo, r.hi);
-#else
-  NumberPair<T> b_hi_r_hi = fputil::exact_mult(b.hi, -r.hi);
-  NumberPair<T> b_lo_r_hi = fputil::exact_mult(b.lo, -r.hi);
-  T e_hi = (a.hi + b_hi_r_hi.hi) + b_hi_r_hi.lo;
-  T e_lo = (a.lo + b_lo_r_hi.hi) + b_lo_r_hi.lo;
-#endif // LIBC_TARGET_CPU_HAS_FMA
+  T e_hi, e_lo;
+  if constexpr (HAS_FMA<T>) {
+    e_hi = fputil::sub_multiply(a.hi, b.hi, r.hi);
+    e_lo = fputil::sub_multiply(a.lo, b.lo, r.hi);
+  } else {
+    NumberPair<T> b_hi_r_hi = fputil::exact_mult(b.hi, -r.hi);
+    NumberPair<T> b_lo_r_hi = fputil::exact_mult(b.lo, -r.hi);
+    e_hi = (a.hi + b_hi_r_hi.hi) + b_hi_r_hi.lo;
+    e_lo = (a.lo + b_lo_r_hi.hi) + b_lo_r_hi.lo;
+  }
 
   r.lo = q * (e_hi + e_lo);
   return r;
