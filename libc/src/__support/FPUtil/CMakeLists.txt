@@ -276,7 +276,7 @@ add_header_library(
 add_header_library(
   basic_operations
   HDRS
-    BasicOperations.h
+    basic_operations.h
   DEPENDS
     .dyadic_float
     .fp_bits
