@@ -285,8 +285,11 @@ add_header_library(
     libc.src.__support.big_int
     libc.src.__support.uint128
     libc.src.__support.common
+    libc.src.__support.macros.config
     libc.src.__support.macros.optimization
     libc.src.__support.macros.properties.architectures
+    libc.src.__support.macros.properties.compiler
+    libc.src.__support.macros.properties.cpu_features
     libc.src.__support.macros.properties.types
 )
 
@@ -353,6 +356,7 @@ add_header_library(
     libc.src.__support.macros.config
     libc.src.__support.macros.optimization
     libc.src.__support.macros.properties.architectures
+    libc.src.__support.macros.properties.cpu_features
     libc.src.__support.macros.properties.types
     libc.src.__support.sign
 )
