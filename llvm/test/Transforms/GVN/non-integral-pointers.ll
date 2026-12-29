@@ -371,7 +371,7 @@ define <vscale x 2 x i64> @neg_forward_store_scalable(<vscale x 2 x ptr addrspac
 ; CHECK-LABEL: @neg_forward_store_scalable(
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    store <vscale x 2 x ptr addrspace(4)> [[VAL:%.*]], ptr [[LOC:%.*]], align 16
-; CHECK-NEXT:    [[TMP0:%.*]] = ptrtoint <vscale x 2 x ptr addrspace(4)> [[VAL]] to <vscale x 2 x i64>
+; CHECK-NEXT:    [[TMP0:%.*]] = load <vscale x 2 x i64>, ptr [[LOC]], align 16
 ; CHECK-NEXT:    ret <vscale x 2 x i64> [[TMP0]]
 ;
 entry:
@@ -385,7 +385,7 @@ define <vscale x 2 x i64> @neg_forward_load_scalable(ptr %loc) {
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    [[V:%.*]] = load <vscale x 2 x ptr addrspace(4)>, ptr [[LOC:%.*]], align 16
 ; CHECK-NEXT:    call void @use.nxv2p4(<vscale x 2 x ptr addrspace(4)> [[V]])
-; CHECK-NEXT:    [[TMP0:%.*]] = ptrtoint <vscale x 2 x ptr addrspace(4)> [[V]] to <vscale x 2 x i64>
+; CHECK-NEXT:    [[TMP0:%.*]] = load <vscale x 2 x i64>, ptr [[LOC]], align 16
 ; CHECK-NEXT:    ret <vscale x 2 x i64> [[TMP0]]
 ;
 entry:
@@ -393,6 +393,19 @@ entry:
   call void @use.nxv2p4(<vscale x 2 x ptr addrspace(4)> %v)
   %ref = load <vscale x 2 x i64>, ptr %loc
   ret <vscale x 2 x i64> %ref
+}
+
+define <vscale x 2 x ptr addrspace(5)> @neg_forward_store_scalable_multini(<vscale x 2 x ptr addrspace(4)> %val, ptr %loc) {
+; CHECK-LABEL: @neg_forward_store_scalable_multini(
+; CHECK-NEXT:  entry:
+; CHECK-NEXT:    store <vscale x 2 x ptr addrspace(4)> [[VAL:%.*]], ptr [[LOC:%.*]], align 16
+; CHECK-NEXT:    [[REF:%.*]] = load <vscale x 2 x ptr addrspace(5)>, ptr [[LOC]], align 16
+; CHECK-NEXT:    ret <vscale x 2 x ptr addrspace(5)> [[REF]]
+;
+entry:
+  store <vscale x 2 x ptr addrspace(4)> %val, ptr %loc
+  %ref = load <vscale x 2 x ptr addrspace(5)>, ptr %loc
+  ret <vscale x 2 x ptr addrspace(5)> %ref
 }
 
 ; Nulls have known bit patterns, so we can forward
@@ -413,7 +426,7 @@ define i64 @forward_store_non_address_bits(ptr addrspace(6) %val, ptr %loc) {
 ; CHECK-LABEL: @forward_store_non_address_bits(
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    store ptr addrspace(6) [[VAL:%.*]], ptr [[LOC:%.*]], align 8
-; CHECK-NEXT:    [[REF:%.*]] = load i64, ptr [[LOC]], align 8
+; CHECK-NEXT:    [[REF:%.*]] = ptrtoint ptr addrspace(6) [[VAL]] to i64
 ; CHECK-NEXT:    ret i64 [[REF]]
 ;
 entry:
@@ -427,7 +440,7 @@ define i64 @forward_store_external_state(ptr addrspace(7) %val, ptr %loc) {
 ; CHECK-LABEL: @forward_store_external_state(
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    store ptr addrspace(7) [[VAL:%.*]], ptr [[LOC:%.*]], align 8
-; CHECK-NEXT:    [[REF:%.*]] = load i64, ptr [[LOC]], align 8
+; CHECK-NEXT:    [[REF:%.*]] = ptrtoint ptr addrspace(7) [[VAL]] to i64
 ; CHECK-NEXT:    ret i64 [[REF]]
 ;
 entry:
@@ -441,7 +454,8 @@ define double @forward_store_external_state_float(ptr addrspace(7) %val, ptr %lo
 ; CHECK-LABEL: @forward_store_external_state_float(
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    store ptr addrspace(7) [[VAL:%.*]], ptr [[LOC:%.*]], align 8
-; CHECK-NEXT:    [[REF:%.*]] = load double, ptr [[LOC]], align 8
+; CHECK-NEXT:    [[TMP0:%.*]] = ptrtoint ptr addrspace(7) [[VAL]] to i64
+; CHECK-NEXT:    [[REF:%.*]] = bitcast i64 [[TMP0]] to double
 ; CHECK-NEXT:    ret double [[REF]]
 ;
 entry:
@@ -455,8 +469,7 @@ define i64 @forward_store_external_state_constant(ptr %loc) {
 ; CHECK-LABEL: @forward_store_external_state_constant(
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    store ptr addrspace(7) @ExternalStateGlobal, ptr [[LOC:%.*]], align 8
-; CHECK-NEXT:    [[REF:%.*]] = load i64, ptr [[LOC]], align 8
-; CHECK-NEXT:    ret i64 [[REF]]
+; CHECK-NEXT:    ret i64 ptrtoint (ptr addrspace(7) @ExternalStateGlobal to i64)
 ;
 entry:
   store ptr addrspace(7) @ExternalStateGlobal, ptr %loc
@@ -470,7 +483,7 @@ define i64 @forward_load_external_state(ptr %loc) {
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    [[V:%.*]] = load ptr addrspace(7), ptr [[LOC:%.*]], align 8
 ; CHECK-NEXT:    call void @use.p7(ptr addrspace(7) [[V]])
-; CHECK-NEXT:    [[REF:%.*]] = load i64, ptr [[LOC]], align 8
+; CHECK-NEXT:    [[REF:%.*]] = ptrtoint ptr addrspace(7) [[V]] to i64
 ; CHECK-NEXT:    ret i64 [[REF]]
 ;
 entry:
@@ -485,7 +498,8 @@ define <2 x i64> @forward_store_external_state_vector(<2 x ptr addrspace(7)> %va
 ; CHECK-LABEL: @forward_store_external_state_vector(
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    store <2 x ptr addrspace(7)> [[VAL:%.*]], ptr [[LOC:%.*]], align 16
-; CHECK-NEXT:    [[REF:%.*]] = load <2 x i64>, ptr [[LOC]], align 16
+; CHECK-NEXT:    [[REF:%.*]] = ptrtoint <2 x ptr addrspace(7)> [[VAL]] to <2 x i64>
+; CHECK-NEXT:    [[TMP1:%.*]] = bitcast <2 x i64> [[REF]] to i128
 ; CHECK-NEXT:    ret <2 x i64> [[REF]]
 ;
 entry:
@@ -506,6 +520,19 @@ entry:
   store <vscale x 2 x ptr addrspace(7)> %val, ptr %loc
   %ref = load <vscale x 2 x i64>, ptr %loc
   ret <vscale x 2 x i64> %ref
+}
+
+define <vscale x 2 x ptr> @neg_forward_store_external_state_ptr_scalable(<vscale x 2 x ptr addrspace(7)> %val, ptr %loc) {
+; CHECK-LABEL: @neg_forward_store_external_state_ptr_scalable(
+; CHECK-NEXT:  entry:
+; CHECK-NEXT:    store <vscale x 2 x ptr addrspace(7)> [[VAL:%.*]], ptr [[LOC:%.*]], align 16
+; CHECK-NEXT:    [[REF:%.*]] = load <vscale x 2 x ptr>, ptr [[LOC]], align 16
+; CHECK-NEXT:    ret <vscale x 2 x ptr> [[REF]]
+;
+entry:
+  store <vscale x 2 x ptr addrspace(7)> %val, ptr %loc
+  %ref = load <vscale x 2 x ptr>, ptr %loc
+  ret <vscale x 2 x ptr> %ref
 }
 
 define b64 @neg_forward_store_external_state_byte(ptr addrspace(7) %val, ptr %loc) {
@@ -541,7 +568,7 @@ define <vscale x 2 x ptr addrspace(7)> @neg_forward_load_int_external_state_scal
 ; CHECK-NEXT:  entry:
 ; CHECK-NEXT:    [[V:%.*]] = load <vscale x 2 x i64>, ptr [[LOC:%.*]], align 16
 ; CHECK-NEXT:    call void @use.nxv2i64(<vscale x 2 x i64> [[V]])
-; CHECK-NEXT:    [[TMP0:%.*]] = inttoptr <vscale x 2 x i64> [[V]] to <vscale x 2 x ptr addrspace(7)>
+; CHECK-NEXT:    [[TMP0:%.*]] = load <vscale x 2 x ptr addrspace(7)>, ptr [[LOC]], align 16
 ; CHECK-NEXT:    ret <vscale x 2 x ptr addrspace(7)> [[TMP0]]
 ;
 entry:
